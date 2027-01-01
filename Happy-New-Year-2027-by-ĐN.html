@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đêm Hội 2027 — Thiệp Chúc Mừng, Thơ &amp; Lì Xì</title>
+  <style>
+    :root {
+      --gold: #ffd97d;
+      --pink: #ff6ec7;
+      --purple: #9d6bff;
+      --bg: #05040d;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: #fff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    #sky-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .skyline {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      height: 18vh;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1s ease;
+      background: repeating-linear-gradient(
+        90deg,
+        #090714 0 26px, transparent 26px 32px,
+        #0d0a1e 32px 64px, transparent 64px 69px,
+        #070511 69px 108px, transparent 108px 116px
+      );
+    }
+    body.started .skyline { opacity: 0.92; }
+
+    #floating-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .wish-wrapper {
+      position: absolute;
+      left: 0; top: 0;
+      transform: translate3d(var(--x, 0px), var(--y, 0px), 0);
+      pointer-events: auto;
+      cursor: grab;
+    }
+    .wish-wrapper.dragging { cursor: grabbing; }
+    .wish-chip {
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(28, 10, 26, 0.78);
+      border: 1px solid rgba(255, 125, 205, 0.75);
+      box-shadow: 0 0 14px rgba(255, 75, 165, 0.35);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: radial-gradient(circle at 50% 35%, #2d1138 0%, #06050f 75%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #intro.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-pill {
+      padding: 16px 38px;
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      background:
+        linear-gradient(#160b24, #160b24) padding-box,
+        linear-gradient(90deg, #ff3b5c, var(--gold), var(--pink)) border-box;
+      color: #fff;
+      font-size: clamp(1rem, 2.2vw, 1.35rem);
+      font-weight: 800;
+      letter-spacing: 2px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(255, 217, 125, 0.35);
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    #stage.show { display: flex; }
+    .seq-text {
+      font-weight: 900;
+      letter-spacing: 6px;
+      text-align: center;
+      background: linear-gradient(180deg, #fff7d6, var(--gold), #d89b28);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: seqPop 0.9s ease forwards;
+    }
+    .seq-num { font-size: clamp(3.4rem, 11vw, 7.5rem); letter-spacing: 14px; }
+    .seq-word { font-size: clamp(3.2rem, 12vw, 8.5rem); }
+    @keyframes seqPop {
+      0% { opacity: 0; transform: scale(0.7); }
+      25% { opacity: 1; transform: scale(1.04); }
+      80% { opacity: 1; transform: scale(1.08); }
+      100% { opacity: 0; transform: scale(1.16); }
+    }
+
+    main { position: relative; z-index: 10; }
+    .screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 20px 135px;
+      gap: 28px;
+    }
+
+    .hero-2027 {
+      text-align: center;
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+    .hero-2027.show { opacity: 1; transform: translateY(0); }
+    .hero-2027 .sub { font-size: clamp(1.4rem, 4vw, 2.5rem); font-weight: 800; letter-spacing: 8px; color: var(--gold); }
+    .hero-2027 .big {
+      font-size: clamp(3.2rem, 11vw, 7.4rem); font-weight: 900; line-height: 1.05;
+      background: linear-gradient(180deg, #fff8dc, var(--gold), #c88a1e);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .dedication-line { margin-top: 8px; font-size: 1.1rem; color: #ffe8f5; }
+
+    .cards-row {
+      width: min(1040px, 95vw);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 18px;
+    }
+    .ornate-card {
+      min-height: 164px; padding: 20px 18px; border-radius: 18px;
+      background: rgba(13, 10, 26, 0.84);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; gap: 8px;
+      opacity: 0; transform: translateY(28px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .ornate-card.show { opacity: 1; transform: translateY(0); }
+    .c-pink { color: #ff8ad4; border: 1.5px solid rgba(255, 110, 199, 0.85); }
+    .c-purple { color: #b892ff; border: 1.5px solid rgba(157, 107, 255, 0.85); }
+    .c-rose { color: #ff9eb5; border: 1.5px solid rgba(255, 118, 150, 0.85); }
+    .c-gold { color: #ffe08a; border: 1.5px solid rgba(255, 217, 125, 0.88); }
+    .ornate-card .title { font-size: 1.15rem; font-weight: 800; line-height: 1.35; }
+    .ornate-card .desc { font-size: 0.92rem; line-height: 1.55; color: rgba(255,255,255,0.9); }
+
+    .poem-box, .greeting-envelope, .bonus-panel {
+      width: min(780px, 94vw); padding: 28px 26px; border-radius: 22px;
+      background: rgba(16, 11, 30, 0.9); border: 1.5px solid rgba(255, 217, 125, 0.58);
+      text-align: center; opacity: 0; transform: translateY(28px);
+      transition: opacity 0.75s ease, transform 0.75s ease;
+    }
+    .poem-box.show, .greeting-envelope.show, .bonus-panel.show { opacity: 1; transform: translateY(0); }
+
+    .poem-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; }
+    .poem-tabs button {
+      padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(255,217,125,0.45);
+      background: rgba(255,255,255,0.08); color: #ffe8b3; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .poem-tabs button.active { background: linear-gradient(90deg, var(--gold), var(--pink)); color: #160818; }
+    .poem-typewriter { min-height: 150px; line-height: 1.95; font-size: 1.18rem; color: #fff6df; white-space: pre-line; }
+
+    .card-header-tag {
+      display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: 3px;
+      color: var(--gold); padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,217,125,0.45);
+      margin-bottom: 14px;
+    }
+    .wish-viewport { position: relative; min-height: 150px; display: flex; align-items: center; justify-content: center; }
+    .wish-slide { display: none; flex-direction: column; gap: 10px; }
+    .wish-slide.active { display: flex; }
+    .wish-index { font-size: 13px; font-weight: 700; color: var(--pink); }
+    .wish-copy { font-size: clamp(1.08rem, 2.4vw, 1.42rem); line-height: 1.75; color: #fff8eb; font-weight: 600; }
+
+    .wish-footer { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .dots { display: flex; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 999px; border: none; background: rgba(255,255,255,0.3); cursor: pointer; }
+    .dot.active { width: 22px; background: linear-gradient(90deg, var(--gold), var(--pink)); }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .card-actions button {
+      padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(255,217,125,0.45);
+      background: rgba(255,217,125,0.14); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    .bonus-panel h2 { color: var(--gold); margin-bottom: 16px; }
+    .lixi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .lixi-card {
+      padding: 18px 12px; border-radius: 16px;
+      background: linear-gradient(155deg, #c71f37, #660819);
+      border: 1.5px solid var(--gold); color: #fff6dc; font-weight: 800; cursor: pointer;
+    }
+    .lixi-result { min-height: 44px; color: #ffe8a3; margin-bottom: 14px; line-height: 1.6; }
+
+    .milestone-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
+    .milestone-btn {
+      padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,217,125,0.4);
+      background: rgba(255,255,255,0.06); color: #ffe9ba; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    .wish-form { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .wish-form input {
+      flex: 1 1 200px; padding: 11px 15px; border-radius: 999px;
+      border: 1px solid rgba(255,217,125,0.45); background: rgba(255,255,255,0.08); color: #fff;
+    }
+    .wish-form button {
+      padding: 11px 20px; border-radius: 999px; border: none;
+      background: linear-gradient(90deg, var(--gold), var(--pink)); color: #190717; font-weight: 800; cursor: pointer;
+    }
+
+    .hud {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 80; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px;
+      padding: 8px 12px; border-radius: 999px;
+      background: rgba(9, 8, 18, 0.9); border: 1px solid rgba(255,255,255,0.18);
+      max-width: 96vw;
+    }
+    .hud button {
+      background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.18);
+      padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sky-canvas"></canvas>
+  <div class="skyline"></div>
+  <div id="floating-layer"></div>
+
+  <div id="intro">
+    <button id="btn-start" type="button" class="start-pill" onclick="window.__tetStart && window.__tetStart()">BẮT ĐẦU ĐÊM HỘI</button>
+  </div>
+
+  <div id="stage"></div>
+
+  <main>
+    <section class="screen" id="sec-hero">
+      <div class="hero-2027" id="hero-box">
+        <div class="sub">HAPPY NEW YEAR</div>
+        <div class="big">2027</div>
+        <div class="dedication-line" id="dedication-line">Gửi tặng người thương • Xuân 2027</div>
+      </div>
+
+      <div class="cards-row">
+        <div class="ornate-card c-pink"><div class="title">Chúc Mừng<br>Năm Mới 2027</div><div class="desc">Xuân sang én lượn ngập trời hoa.</div></div>
+        <div class="ornate-card c-purple"><div class="title">An Khang<br>Thịnh Vượng</div><div class="desc">Gia đạo êm ấm, sự nghiệp hanh thông.</div></div>
+        <div class="ornate-card c-rose"><div class="title">Vạn Sự<br>Như Ý</div><div class="desc">Mọi dự định đều chạm tới thành công.</div></div>
+        <div class="ornate-card c-gold"><div class="title">Bình An &amp;<br>Tài Lộc</div><div class="desc">Nụ cười rạng rỡ, lộc đầy bốn mùa.</div></div>
+      </div>
+    </section>
+
+    <section class="screen" id="sec-poem">
+      <div class="poem-box" id="poem-box">
+        <div class="poem-tabs" id="poem-tabs"></div>
+        <div class="poem-typewriter" id="poem-typewriter"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="sec-greeting">
+      <div class="greeting-envelope" id="greeting-envelope">
+        <div class="card-header-tag">Thiệp Chúc Mừng Xuân 2027</div>
+        <div class="wish-viewport" id="wish-viewport"></div>
+        <div class="wish-footer">
+          <div class="dots" id="wish-dots"></div>
+          <div class="card-actions">
+            <button id="btn-prev-wish" type="button">← Trước</button>
+            <button id="btn-next-wish" type="button">Sau →</button>
+            <button id="btn-auto-wish" type="button">Tự chạy: Bật</button>
+            <button id="btn-copy-wish" type="button">Sao chép</button>
+            <button id="btn-save-txt" type="button">Tải .txt</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sec-bonus">
+      <div class="bonus-panel" id="bonus-panel">
+        <h2>🧧 Rút Lì Xì Đầu Năm &amp; Thả Đèn Điều Ước</h2>
+        <div class="lixi-grid">
+          <button type="button" class="lixi-card" data-fortune="Quẻ Bình An: Năm 2027 đủ mạnh mẽ để bước tiếp, đủ bình yên để tận hưởng từng ngày.">🌸 BÌNH AN</button>
+          <button type="button" class="lixi-card" data-fortune="Quẻ Tài Lộc: Cơ hội mở rộng, quý nhân nâng đỡ, mọi nỗ lực đều nở hoa đúng lúc.">✨ TÀI LỘC</button>
+          <button type="button" class="lixi-card" data-fortune="Quẻ Dịu Dàng: Ít đi lo nghĩ, bớt ngổn ngang, thương mình nhiều hơn qua năm tháng.">💛 MAY MẮN</button>
+          <button type="button" class="lixi-card" id="btn-random-lixi">🎲 LẮC QUẺ</button>
+        </div>
+        <div class="lixi-result" id="lixi-result">Chạm vào một bao lì xì để mở quẻ may mắn 2027.</div>
+
+        <div class="milestone-row">
+          <button type="button" class="milestone-btn" data-msg="00:00 Giao thừa 2027 — Khép lại điều cũ, mở ra trang mới rực rỡ.">✨ Giao thừa</button>
+          <button type="button" class="milestone-btn" data-msg="Mùng 1 Bình An — Chúc nhà nhà sum vầy, sức khỏe dồi dào.">🏮 Mùng 1</button>
+          <button type="button" class="milestone-btn" data-msg="Cả năm Hanh Thông — Vạn sự như ý, tiền vào như nước.">🌿 Cả năm</button>
+        </div>
+
+        <form class="wish-form" id="wish-form">
+          <input type="text" id="input-to" placeholder="Tên người nhận (vd: Cậu)" maxlength="30" />
+          <input type="text" id="input-wish" placeholder="Điều ước 2027 để thả đèn trời..." maxlength="90" />
+          <button type="submit">🏮 Thả đèn ước</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div class="hud">
+    <button id="btn-music" type="button">Nhạc Tết: Tắt</button>
+    <button id="btn-festive" type="button">Hoa &amp; Đèn: Bật</button>
+    <button id="btn-chips" type="button">Ẩn/Hiện thẻ kéo</button>
+    <button id="btn-replay" type="button">Chạy lại từ đầu</button>
+    <button id="btn-burst" type="button">Bắn đại tiệc</button>
+  </div>
+
+  <script>
+    (function () {
+      const WISHES = [
+        "Chúc cậu năm mới luôn bình an, vui vẻ và được yêu thương thật nhiều. Mong những điều tốt đẹp nhất sẽ đến với cậu.",
+        "Hy vọng năm 2027 sẽ là một chương thật đẹp trong cuộc sống của cậu, nơi có nhiều nụ cười hơn nước mắt.",
+        "Mong rằng năm 2027 sẽ đối xử thật dịu dàng với bạn, mang đến nhiều niềm vui và ít đi những muộn phiền.",
+        "Chúc bạn năm mới bình an, mạnh khỏe, luôn gặp những điều tốt đẹp và mọi dự định đều thành công.",
+        "Mong rằng năm 2027 sẽ đối xử thật dịu dàng với bạn, mang đến nhiều niềm vui và ít đi những muộn phiền."
+      ];
+      const POEMS = [
+        { title: "Bình An", text: "Năm mới chúc bạn thật bình an,\nNắng ấm theo chân suốt dặm ngàn.\nMọi điều vất vả xin ở lại,\nĐể lại nụ cười mãi chứa chan." },
+        { title: "Pháo Hoa", text: "Pháo hoa rực sáng giữa trời đêm,\nKhép lại năm qua, đón nắng mềm.\nChúc năm hăm bảy nhiều may mắn,\nNiềm vui gõ cửa, hạnh phúc thêm." },
+        { title: "Dịu Dàng", text: "Chúc cậu một năm thật dịu dàng,\nÍt đi lo nghĩ, bớt ngổn ngang.\nThương mình nhiều hơn qua năm tháng,\nĐón trọn niềm vui, rực rỡ sang." }
+      ];
+      const FORTUNES = [
+        "Quẻ Đại Cát: Quý nhân phù trợ, công danh mở lối, tài lộc gõ cửa.",
+        "Quẻ Xuân Sang: Tâm an trí sáng, đi đâu cũng gặp thuận lợi.",
+        "Quẻ Hoa Nở: Mọi cố gắng năm qua sẽ đơm hoa kết trái trong 2027."
+      ];
+
+      function scrollToSection(id) {
+        try {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "start" });
+          else window.scrollTo(0, el.offsetTop || 0);
+        } catch (_) {
+          try { window.scrollTo(0, 0); } catch (__) {}
+        }
+      }
+
+      // Nhạc Tết ngũ cung + trống/phách
+      let audioCtx = null, musicTimer = null, musicOn = false, step = 0;
+      const pattern = [
+        [523.25, 261.63, 1], [659.25, 0, 0], [783.99, 392.0, 1], [1046.5, 0, 0],
+        [880.0, 440.0, 1], [783.99, 0, 0], [659.25, 329.63, 1], [587.33, 0, 0],
+        [659.25, 261.63, 1], [783.99, 0, 0], [880.0, 392.0, 1], [1046.5, 523.25, 1],
+        [783.99, 0, 0], [659.25, 392.0, 1], [523.25, 261.63, 1], [523.25, 0, 0]
+      ];
+      function playDrum(time) {
+        try {
+          const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.06, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.35));
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const filter = audioCtx.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = 1800;
+          const g = audioCtx.createGain(); g.gain.value = 0.04;
+          src.connect(filter); filter.connect(g); g.connect(audioCtx.destination);
+          src.start(time);
+        } catch (_) {}
+      }
+      function toggleMusic(forceStart) {
+        try {
+          if (forceStart && musicOn) return;
+          if (!forceStart && musicOn) {
+            musicOn = false; clearTimeout(musicTimer);
+            document.getElementById("btn-music").textContent = "Nhạc Tết: Tắt";
+            return;
+          }
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          musicOn = true;
+          document.getElementById("btn-music").textContent = "Nhạc Tết: Bật";
+          const tick = () => {
+            if (!musicOn) return;
+            const [mel, bass, drum] = pattern[step % pattern.length];
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "triangle"; osc.frequency.setValueAtTime(mel, now);
+            g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.085, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+            osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.35);
+            if (bass) {
+              const bOsc = audioCtx.createOscillator(); const bG = audioCtx.createGain();
+              bOsc.type = "sine"; bOsc.frequency.setValueAtTime(bass, now);
+              bG.gain.setValueAtTime(0.001, now); bG.gain.exponentialRampToValueAtTime(0.055, now + 0.03); bG.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+              bOsc.connect(bG); bG.connect(audioCtx.destination); bOsc.start(now); bOsc.stop(now + 0.52);
+            }
+            if (drum) playDrum(now);
+            step++;
+            musicTimer = setTimeout(tick, 310);
+          };
+          tick();
+        } catch (_) {}
+      }
+
+      // Pháo hoa + Hoa đào rơi + Đèn trời
+      const canvas = document.getElementById("sky-canvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      let W = window.innerWidth || 800, H = window.innerHeight || 600;
+      if (canvas) { canvas.width = W; canvas.height = H; }
+      window.addEventListener("resize", () => {
+        W = window.innerWidth || 800; H = window.innerHeight || 600;
+        if (canvas) { canvas.width = W; canvas.height = H; }
+      });
+      const sparks = [];
+      const colors = ["#ffd97d", "#ff6ec7", "#9d6bff", "#5ce1e6", "#ff7b9c"];
+      let festiveOn = true;
+
+      const petals = Array.from({ length: 24 }, () => ({
+        x: Math.random() * W, y: Math.random() * H, r: 2.5 + Math.random() * 3,
+        vx: -0.4 + Math.random() * 0.8, vy: 0.6 + Math.random() * 0.9,
+        c: Math.random() < 0.5 ? "rgba(255,150,200,0.75)" : "rgba(255,220,125,0.75)"
+      }));
+      const lanterns = Array.from({ length: 8 }, () => ({
+        x: Math.random() * W, y: H + Math.random() * H, w: 12 + Math.random() * 6, h: 16 + Math.random() * 8,
+        vy: 0.35 + Math.random() * 0.45, label: ""
+      }));
+      function addLantern(label) {
+        lanterns.push({ x: W * (0.2 + Math.random() * 0.6), y: H + 20, w: 18, h: 24, vy: 0.75, label });
+      }
+
+      function burst(x, y, n = 65) {
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 * i) / n + Math.random() * 0.2;
+          const sp = 1.6 + Math.random() * 4.8;
+          sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: colors[i % colors.length], a: 1 });
+        }
+      }
+      if (ctx) {
+        (function draw() {
+          ctx.fillStyle = "rgba(5, 4, 13, 0.22)";
+          ctx.fillRect(0, 0, W, H);
+          if (document.body.classList.contains("started") && festiveOn) {
+            for (const l of lanterns) {
+              l.y -= l.vy; if (l.y < -40) { l.y = H + 30; l.x = Math.random() * W; }
+              ctx.fillStyle = "rgba(255, 175, 80, 0.78)";
+              ctx.fillRect(l.x - l.w / 2, l.y - l.h / 2, l.w, l.h);
+              if (l.label) { ctx.fillStyle = "#fff5d6"; ctx.font = "600 12px system-ui"; ctx.textAlign = "center"; ctx.fillText(l.label, l.x, l.y - l.h / 2 - 6); }
+            }
+            for (const pt of petals) {
+              pt.x += pt.vx; pt.y += pt.vy;
+              if (pt.y > H + 10) { pt.y = -10; pt.x = Math.random() * W; }
+              ctx.fillStyle = pt.c; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+            }
+            if (Math.random() < 0.03) burst(W * (0.2 + Math.random() * 0.6), H * (0.18 + Math.random() * 0.28), 45);
+          }
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const p = sparks[i]; p.vx *= 0.96; p.vy = p.vy * 0.96 + 0.07; p.x += p.vx; p.y += p.vy; p.a -= 0.016;
+            ctx.globalAlpha = Math.max(0, p.a); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2); ctx.fill();
+            if (p.a <= 0) sparks.splice(i, 1);
+          }
+          requestAnimationFrame(draw);
+        })();
+      }
+
+      // Thẻ kéo thả
+      const floatLayer = document.getElementById("floating-layer");
+      const chipTexts = ["Happy New Year 2027", "An Khang Thịnh Vượng", "Vạn Sự Như Ý", "Bình An Rực Rỡ"];
+      const chips = [];
+      for (let i = 0; i < 4; i++) {
+        const el = document.createElement("div"); el.className = "wish-wrapper";
+        el.innerHTML = `<div class="wish-chip">${chipTexts[i]}</div>`; floatLayer.appendChild(el);
+        const s = { el, x: 30 + i * 190, y: 110 + (i % 2) * 90, vx: (i % 2 ? -0.35 : 0.35), vy: 0.2, drag: false, ox: 0, oy: 0 };
+        const sync = () => { el.style.setProperty("--x", s.x + "px"); el.style.setProperty("--y", s.y + "px"); };
+        sync();
+        el.addEventListener("pointerdown", (e) => { s.drag = true; try { el.setPointerCapture(e.pointerId); } catch (_) {} s.ox = e.clientX - s.x; s.oy = e.clientY - s.y; });
+        el.addEventListener("pointermove", (e) => { if (!s.drag) return; s.x = e.clientX - s.ox; s.y = e.clientY - s.oy; sync(); });
+        el.addEventListener("pointerup", () => { s.drag = false; });
+        chips.push({ s, sync });
+      }
+      setInterval(() => {
+        for (const { s, sync } of chips) {
+          if (s.drag) continue; s.x += s.vx; s.y += s.vy;
+          if (s.x < 10 || s.x > W - 190) s.vx *= -1; if (s.y < 10 || s.y > H - 90) s.vy *= -1; sync();
+        }
+      }, 30);
+
+      // Thơ
+      const poemTabs = document.getElementById("poem-tabs"), poemEl = document.getElementById("poem-typewriter");
+      let typeTimer = null;
+      function typePoem(idx, tokenRef, cb) {
+        clearInterval(typeTimer);
+        [...poemTabs.children].forEach((b, i) => b.classList.toggle("active", i === idx));
+        const txt = POEMS[idx].text; poemEl.textContent = ""; let i = 0;
+        typeTimer = setInterval(() => {
+          if (tokenRef && tokenRef.cancelled) { clearInterval(typeTimer); return; }
+          poemEl.textContent += txt[i++];
+          if (i >= txt.length) { clearInterval(typeTimer); if (cb) cb(); }
+        }, 45);
+      }
+      POEMS.forEach((p, idx) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = p.title;
+        b.addEventListener("click", () => typePoem(idx)); poemTabs.appendChild(b);
+      });
+      poemEl.textContent = POEMS[0].text;
+
+      // Thiệp 5 câu
+      const vp = document.getElementById("wish-viewport"), dots = document.getElementById("wish-dots");
+      const slides = WISHES.map((w, i) => {
+        const d = document.createElement("div"); d.className = "wish-slide";
+        d.innerHTML = `<div class="wish-index">LỜI CHÚC ${i + 1} / ${WISHES.length}</div><div class="wish-copy">${w}</div>`;
+        vp.appendChild(d);
+        const dot = document.createElement("button"); dot.type = "button"; dot.className = "dot";
+        dot.addEventListener("click", () => showWish(i)); dots.appendChild(dot);
+        return d;
+      });
+      let wishIdx = 0, wishAuto = true;
+      function showWish(i) {
+        wishIdx = (i + slides.length) % slides.length;
+        slides.forEach((s, k) => s.classList.toggle("active", k === wishIdx));
+        [...dots.children].forEach((dt, k) => dt.classList.toggle("active", k === wishIdx));
+        burst(W * 0.5, H * 0.32, 50);
+      }
+      showWish(0);
+      document.getElementById("btn-prev-wish").addEventListener("click", () => showWish(wishIdx - 1));
+      document.getElementById("btn-next-wish").addEventListener("click", () => showWish(wishIdx + 1));
+      document.getElementById("btn-auto-wish").addEventListener("click", (e) => {
+        wishAuto = !wishAuto; e.target.textContent = "Tự chạy: " + (wishAuto ? "Bật" : "Tắt");
+      });
+      document.getElementById("btn-copy-wish").addEventListener("click", async (e) => {
+        try { await navigator.clipboard.writeText(WISHES[wishIdx]); e.target.textContent = "Đã chép ✓"; } catch (_) {}
+        setTimeout(() => { e.target.textContent = "Sao chép"; }, 1200);
+      });
+      document.getElementById("btn-save-txt").addEventListener("click", () => {
+        try {
+          const content = [
+            "THIỆP CHÚC TẾT 2027",
+            document.getElementById("dedication-line").textContent,
+            "",
+            ...WISHES.map((w, i) => `${i + 1}. ${w}`),
+            "",
+            ...POEMS.map((p) => `[${p.title}]\n${p.text}`)
+          ].join("\n\n");
+          const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a"); a.href = url; a.download = "chuc-tet-2027.txt"; a.click();
+          URL.revokeObjectURL(url);
+        } catch (_) {}
+      });
+
+      // Lì xì, mốc xuân & thả đèn ước
+      document.querySelectorAll(".lixi-card[data-fortune]").forEach((c) => {
+        c.addEventListener("click", () => {
+          document.getElementById("lixi-result").textContent = c.dataset.fortune;
+          burst(W * 0.5, H * 0.35, 80);
+        });
+      });
+      document.getElementById("btn-random-lixi").addEventListener("click", () => {
+        const q = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+        document.getElementById("lixi-result").textContent = q;
+        burst(W * 0.5, H * 0.32, 95);
+      });
+      document.querySelectorAll(".milestone-btn").forEach((m) => {
+        m.addEventListener("click", () => {
+          document.getElementById("lixi-result").textContent = m.dataset.msg;
+          burst(W * 0.5, H * 0.35, 55);
+        });
+      });
+      document.getElementById("wish-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const to = document.getElementById("input-to").value.trim();
+        const wish = document.getElementById("input-wish").value.trim() || "Bình an & rực rỡ 2027";
+        if (to) document.getElementById("dedication-line").textContent = `Gửi tặng ${to} • Xuân 2027`;
+        addLantern(to ? `${to}: ${wish}` : wish);
+        document.getElementById("lixi-result").textContent = `Đã thả đèn ước: "${wish}" bay lên trời!`;
+        document.getElementById("input-wish").value = "";
+        burst(W * 0.5, H * 0.3, 85);
+      });
+
+      // Chuỗi chạy tuần tự (đợi xong mới chuyển)
+      let runRef = { cancelled: false }, seqTimers = [];
+      function clearSeq() { runRef.cancelled = true; seqTimers.forEach(clearTimeout); seqTimers = []; clearInterval(typeTimer); }
+
+      function runSequence() {
+        clearSeq(); runRef = { cancelled: false }; const ref = runRef;
+        const intro = document.getElementById("intro");
+        if (intro) { intro.classList.add("hide"); intro.style.display = "none"; }
+        document.body.classList.add("started");
+        toggleMusic(true);
+        try { window.scrollTo(0, 0); } catch (_) {}
+
+        const hero = document.getElementById("hero-box"), cards = [...document.querySelectorAll(".ornate-card")];
+        const poemBox = document.getElementById("poem-box"), env = document.getElementById("greeting-envelope"), bonus = document.getElementById("bonus-panel");
+        const stage = document.getElementById("stage");
+        [hero, poemBox, env, bonus, ...cards].forEach((x) => x && x.classList.remove("show"));
+        showWish(0);
+
+        const seq = ["3", "2", "1", "HAPPY", "NEW YEAR", "2027"];
+        stage.classList.add("show");
+        let t = 0;
+        seq.forEach((word, idx) => {
+          seqTimers.push(setTimeout(() => {
+            if (ref.cancelled) return;
+            stage.innerHTML = `<div class="seq-text ${idx < 3 ? "seq-num" : "seq-word"}">${word}</div>`;
+            burst(W * (0.25 + Math.random() * 0.5), H * 0.35, 70);
+          }, t));
+          t += 950;
+        });
+
+        seqTimers.push(setTimeout(() => {
+          if (ref.cancelled) return;
+          stage.classList.remove("show"); stage.innerHTML = ""; hero.classList.add("show");
+          cards.forEach((c, i) => seqTimers.push(setTimeout(() => { if (!ref.cancelled) c.classList.add("show"); }, i * 260)));
+        }, t));
+
+        t += 3200;
+        seqTimers.push(setTimeout(() => {
+          if (ref.cancelled) return;
+          scrollToSection("sec-poem"); poemBox.classList.add("show");
+          typePoem(0, ref, () => {
+            seqTimers.push(setTimeout(() => {
+              if (ref.cancelled) return;
+              scrollToSection("sec-greeting"); env.classList.add("show"); showWish(0);
+              let w = 1;
+              const nextLoop = () => {
+                if (ref.cancelled) return;
+                if (w < WISHES.length && wishAuto) { showWish(w++); seqTimers.push(setTimeout(nextLoop, 3400)); }
+                else {
+                  seqTimers.push(setTimeout(() => {
+                    if (ref.cancelled) return;
+                    scrollToSection("sec-bonus"); bonus.classList.add("show"); burst(W * 0.5, H * 0.3, 100);
+                  }, 1500));
+                }
+              };
+              seqTimers.push(setTimeout(nextLoop, 3400));
+            }, 1500));
+          });
+        }, t));
+      }
+
+      window.__tetStart = runSequence;
+      document.getElementById("btn-start").addEventListener("click", runSequence);
+      document.getElementById("btn-replay").addEventListener("click", runSequence);
+      document.getElementById("btn-music").addEventListener("click", () => toggleMusic());
+      document.getElementById("btn-festive").addEventListener("click", (e) => {
+        festiveOn = !festiveOn; e.target.textContent = "Hoa & Đèn: " + (festiveOn ? "Bật" : "Tắt");
+      });
+      document.getElementById("btn-chips").addEventListener("click", () => {
+        floatLayer.style.display = floatLayer.style.display === "none" ? "block" : "none";
+      });
+      document.getElementById("btn-burst").addEventListener("click", () => {
+        burst(W * 0.3, H * 0.3, 85); burst(W * 0.7, H * 0.3, 85);
+      });
+    })();
+  </script>
+</body>
+</html>
